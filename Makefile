@@ -218,6 +218,11 @@ ifndef BUILD_DIR
 BUILD_DIR=build
 endif
 
+# C++ compiler for ICARUS scripting system
+ifndef CXX
+CXX=g++
+endif
+
 ifndef TEMPDIR
 TEMPDIR=/tmp
 endif
@@ -330,6 +335,7 @@ SYSDIR=$(MOUNT_DIR)/sys
 GDIR=$(MOUNT_DIR)/game
 CGDIR=$(MOUNT_DIR)/cgame
 BLIBDIR=$(MOUNT_DIR)/botlib
+ICARUSDIR=$(MOUNT_DIR)/icarus
 NDIR=$(MOUNT_DIR)/null
 UIDIR=$(MOUNT_DIR)/ui
 Q3UIDIR=$(MOUNT_DIR)/q3_ui
@@ -1546,6 +1552,11 @@ $(echo_cmd) "BOT_CC $<"
 $(Q)$(CC) $(NOTSHLIBCFLAGS) $(CFLAGS) $(BOTCFLAGS) $(OPTIMIZE) -DBOTLIB -o $@ -c $<
 endef
 
+define DO_CXX
+$(echo_cmd) "CXX $<"
+$(Q)$(CXX) $(NOTSHLIBCFLAGS) $(CFLAGS) $(CLIENT_CFLAGS) $(OPTIMIZE) -std=c++11 -fno-exceptions -fno-rtti -o $@ -c $<
+endef
+
 ifeq ($(GENERATE_DEPENDENCIES),1)
   DO_QVM_DEP=cat $(@:%.o=%.d) | sed -e 's/\.o/\.asm/g' >> $(@:%.o=%.d)
 endif
@@ -2534,10 +2545,19 @@ ifeq ($(USE_MUMBLE),1)
     $(B)/client/libmumblelink.o
 endif
 
+# ICARUS scripting system (C++)
+Q3OBJ += \
+  $(B)/client/icarus_IcarusImplementation.o \
+  $(B)/client/icarus_BlockStream.o \
+  $(B)/client/icarus_Sequence.o \
+  $(B)/client/icarus_Sequencer.o \
+  $(B)/client/icarus_TaskManager.o \
+  $(B)/client/icarus_Q3_StringTables.o
+
 ifneq ($(USE_RENDERER_DLOPEN),0)
 $(B)/$(CLIENTBIN)$(FULLBINEXT): $(Q3OBJ) $(LIBSDLMAIN)
 	$(echo_cmd) "LD $@"
-	$(Q)$(CC) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
+	$(Q)$(CXX) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
 		-o $@ $(Q3OBJ) \
 		$(LIBSDLMAIN) $(CLIENT_LIBS) $(LIBS)
 
@@ -2553,13 +2573,13 @@ $(B)/$(RENDERER_PREFIX)opengl2_$(SHLIBNAME): $(Q3R2OBJ) $(Q3R2STRINGOBJ) $(JPGOB
 else
 $(B)/$(CLIENTBIN)$(FULLBINEXT): $(Q3OBJ) $(Q3ROBJ) $(JPGOBJ) $(LIBSDLMAIN)
 	$(echo_cmd) "LD $@"
-	$(Q)$(CC) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
+	$(Q)$(CXX) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
 		-o $@ $(Q3OBJ) $(Q3ROBJ) $(JPGOBJ) \
 		$(LIBSDLMAIN) $(CLIENT_LIBS) $(RENDERER_LIBS) $(LIBS)
 
 $(B)/$(CLIENTBIN)_opengl2$(FULLBINEXT): $(Q3OBJ) $(Q3R2OBJ) $(Q3R2STRINGOBJ) $(JPGOBJ) $(LIBSDLMAIN)
 	$(echo_cmd) "LD $@"
-	$(Q)$(CC) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
+	$(Q)$(CXX) $(CLIENT_CFLAGS) $(CFLAGS) $(CLIENT_LDFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) \
 		-o $@ $(Q3OBJ) $(Q3R2OBJ) $(Q3R2STRINGOBJ) $(JPGOBJ) \
 		$(LIBSDLMAIN) $(CLIENT_LIBS) $(RENDERER_LIBS) $(LIBS)
 endif
@@ -2707,9 +2727,18 @@ ifeq ($(PLATFORM),darwin)
     $(B)/ded/sys_osx.o
 endif
 
+# ICARUS scripting system (C++) for dedicated server
+Q3DOBJ += \
+  $(B)/ded/icarus_IcarusImplementation.o \
+  $(B)/ded/icarus_BlockStream.o \
+  $(B)/ded/icarus_Sequence.o \
+  $(B)/ded/icarus_Sequencer.o \
+  $(B)/ded/icarus_TaskManager.o \
+  $(B)/ded/icarus_Q3_StringTables.o
+
 $(B)/$(SERVERBIN)$(FULLBINEXT): $(Q3DOBJ)
 	$(echo_cmd) "LD $@"
-	$(Q)$(CC) $(CFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) -o $@ $(Q3DOBJ) $(LIBS)
+	$(Q)$(CXX) $(CFLAGS) $(LDFLAGS) $(NOTSHLIBLDFLAGS) -o $@ $(Q3DOBJ) $(LIBS)
 
 
 
@@ -3062,6 +3091,44 @@ $(B)/client/%.o: $(SYSDIR)/%.m
 
 $(B)/client/win_resource.o: $(SYSDIR)/win_resource.rc $(SYSDIR)/win_manifest.xml
 	$(DO_WINDRES)
+
+# ICARUS C++ compilation rules (client)
+$(B)/client/icarus_IcarusImplementation.o: $(ICARUSDIR)/IcarusImplementation.cpp
+	$(DO_CXX)
+
+$(B)/client/icarus_BlockStream.o: $(ICARUSDIR)/BlockStream.cpp
+	$(DO_CXX)
+
+$(B)/client/icarus_Sequence.o: $(ICARUSDIR)/Sequence.cpp
+	$(DO_CXX)
+
+$(B)/client/icarus_Sequencer.o: $(ICARUSDIR)/Sequencer.cpp
+	$(DO_CXX)
+
+$(B)/client/icarus_TaskManager.o: $(ICARUSDIR)/TaskManager.cpp
+	$(DO_CXX)
+
+$(B)/client/icarus_Q3_StringTables.o: $(ICARUSDIR)/Q3_StringTables.cpp
+	$(DO_CXX)
+
+# ICARUS C++ compilation rules (dedicated server)
+$(B)/ded/icarus_IcarusImplementation.o: $(ICARUSDIR)/IcarusImplementation.cpp
+	$(DO_CXX)
+
+$(B)/ded/icarus_BlockStream.o: $(ICARUSDIR)/BlockStream.cpp
+	$(DO_CXX)
+
+$(B)/ded/icarus_Sequence.o: $(ICARUSDIR)/Sequence.cpp
+	$(DO_CXX)
+
+$(B)/ded/icarus_Sequencer.o: $(ICARUSDIR)/Sequencer.cpp
+	$(DO_CXX)
+
+$(B)/ded/icarus_TaskManager.o: $(ICARUSDIR)/TaskManager.cpp
+	$(DO_CXX)
+
+$(B)/ded/icarus_Q3_StringTables.o: $(ICARUSDIR)/Q3_StringTables.cpp
+	$(DO_CXX)
 
 
 $(B)/renderergl1/%.o: $(CMDIR)/%.c
